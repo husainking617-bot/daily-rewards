@@ -124,7 +124,7 @@ public class MainActivity extends BridgeActivity {
                     new java.io.InputStreamReader(in, "UTF-8"));
             StringBuilder script = new StringBuilder();
             String line;
-            while ((line = reader.readLine()) != null) script.append(line).append("\\n");
+            while ((line = reader.readLine()) != null) script.append(line).append("\n");
             reader.close();
             getBridge().eval(script.toString(), null);
         } catch (Exception e) {
@@ -170,10 +170,10 @@ public class MainActivity extends BridgeActivity {
     private void notifyJsFailure(String message) {
         android.util.Log.e("DailyRewards", message);
         if (getBridge() != null && getBridge().getWebView() != null) {
-            String safe = message.replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\"");
+            String safe = message.replace("\\", "\\\\").replace("\\"", "\\\"");
             getBridge().getWebView().post(() ->
                     getBridge().getWebView().evaluateJavascript(
-                            "window.__dailyRewardsAdFailed && window.__dailyRewardsAdFailed(\\\"" + safe + "\\");", null));
+                            "window.__dailyRewardsAdFailed && window.__dailyRewardsAdFailed(\\"" + safe + "\");", null));
         }
         runOnUiThread(() ->
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show());
