@@ -1,0 +1,125 @@
+name: Build Daily Rewards APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Create Android wrapper
+        run: |
+          mkdir app
+          cd app
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/android@7
+          npm install --save-dev @capacitor/cli@7
+          mkdir -p www
+          cat > www/index.html <<'EOF'
+          <!doctype html>
+          <html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+          <body><p>Opening Daily Rewards...</p></body></html>
+          EOF
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.dailyrewards.app",
+            "appName": "Daily Rewards",
+            "webDir": "www",
+            "server": {
+              "url": "https://daily-rewards-app-y45t.bolt.host",
+              "cleartext": false
+            }
+          }
+          EOF
+          npx cap add android
+          npx cap sync android
+
+      - name: Add native Daily Rewards activity and AdMob
+        run: |
+          set -eux
+          mkdir -p app/android/app/src/main/java/com/dailyrewards/app
+          cp MainActivity.java app/android/app/src/main/java/com/dailyrewards/app/MainActivity.java
+          mkdir -p app/android/app/src/main/assets
+          cat > app/android/app/src/main/assets/admob-bridge.js <<'EOF'
+          (() => {
+            if (window.__dailyRewardsNativeBridgeInstalled) return;
+            window.__dailyRewardsNativeBridgeInstalled = true;
+            let pendingButton = null;
+            let replaying = false;
+
+            window.__dailyRewardsAdRewarded = () => {
+              if (!pendingButton) return;
+              const button = pendingButton;
+              pendingButton = null;
+              replaying = true;
+              button.click();
+              setTimeout(() => { replaying = false; }, 300);
+            };
+            window.__dailyRewardsAdFailed = (message) => {
+              pendingButton = null;
+              console.error('Daily Rewards ad error:', message);
+              alert('Ad abhi load nahi hua. Thodi der baad dobara try karein.');
+            };
+
+            document.addEventListener('click', (event) => {
+              if (replaying) return;
+              let node = event.target;
+              while (node && node !== document.body) {
+                const label = (node.innerText || node.textContent || '').replace(/\\s+/g, ' ').trim();
+                if (label.includes('Watch & Earn')) {
+                  if (!window.DailyRewardsAd || !window.DailyRewardsAd.showRewarded) return;
+                  event.preventDefault();
+                  event.stopImmediatePropagation();
+                  pendingButton = node;
+                  window.DailyRewardsAd.showRewarded();
+                  return;
+                }
+                node = node.parentElement;
+              }
+            }, true);
+          })();
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/android/app/build.gradle")
+          s = p.read_text()
+          if "play-services-ads" not in s:
+              marker = "dependencies {"
+              if marker not in s:
+                  raise SystemExit("Gradle dependencies block missing")
+              s = s.replace(marker, marker + '\n    implementation "com.google.android.gms:play-services-ads:23.6.0"', 1)
+              p.write_text(s)
+          PY
+
+      - name: Build installable APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Daily-Rewards-APK
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
