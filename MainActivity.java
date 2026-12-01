@@ -29,7 +29,6 @@ import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
     private final Handler handler = new Handler();
-    private static final String DAILY_REWARDS_URL = "https://daily-rewards-app-y45t.bolt.host";
     private static final String REWARDED_AD_UNIT = "ca-app-pub-8752731937658252/9164542097";
 
     @Override
@@ -40,12 +39,12 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() != null && getBridge().getWebView() != null) {
             WebView webView = getBridge().getWebView();
             webView.getSettings().setJavaScriptEnabled(true);
+            webView.getSettings().setDomStorageEnabled(true);
             webView.addJavascriptInterface(new AdBridge(), "DailyRewardsAd");
-            webView.postDelayed(() -> {
-                webView.loadUrl(DAILY_REWARDS_URL);
-                handler.postDelayed(this::injectAdBridge, 1200);
-                handler.postDelayed(this::injectAdBridge, 2800);
-            }, 900);
+            // Capacitor loads the remote start URL from capacitor.config.json.
+            // Do not call loadUrl() here: replacing the bridge-managed page can break startup.
+            handler.postDelayed(this::injectAdBridge, 1800);
+            handler.postDelayed(this::injectAdBridge, 3500);
         }
 
         MobileAds.initialize(this, status -> {});
