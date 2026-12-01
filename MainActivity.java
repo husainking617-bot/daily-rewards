@@ -170,10 +170,10 @@ public class MainActivity extends BridgeActivity {
     private void notifyJsFailure(String message) {
         android.util.Log.e("DailyRewards", message);
         if (getBridge() != null && getBridge().getWebView() != null) {
-            String safe = message.replace("\\", "\\\\").replace("\\"", "\\\"");
+            String jsMessage = org.json.JSONObject.quote(message);
             getBridge().getWebView().post(() ->
                     getBridge().getWebView().evaluateJavascript(
-                            "window.__dailyRewardsAdFailed && window.__dailyRewardsAdFailed(\\"" + safe + "\");", null));
+                            "window.__dailyRewardsAdFailed && window.__dailyRewardsAdFailed(" + jsMessage + ");", null));
         }
         runOnUiThread(() ->
                 Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show());
